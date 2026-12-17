@@ -580,21 +580,12 @@ final class AppStore: ObservableObject {
             }
 
             await MainActor.run {
-                self.symbolSearchResults = self.filteredSymbols(for: market, query: query)
+                self.symbolSearchResults = ExchangeSymbol.search(
+                    self.symbolCatalog[market] ?? [], query: query, watchlist: self.preferences.watchlist,
+                )
                 self.isLoadingSymbols = false
             }
         }
-    }
-
-    private func filteredSymbols(for market: MarketType, query: String) -> [ExchangeSymbol] {
-        let symbols = symbolCatalog[market] ?? []
-        let filtered = symbols.filter { candidate in
-            candidate.matches(query)
-                && !preferences.watchlist.contains {
-                    $0.symbol == candidate.symbol && $0.market == candidate.market
-                }
-        }
-        return Array(filtered.prefix(12))
     }
 
     private func startTickerStream() {

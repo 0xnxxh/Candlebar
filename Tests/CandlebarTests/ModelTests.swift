@@ -991,6 +991,30 @@ final class ModelTests: XCTestCase {
         XCTAssertFalse(symbol.matches("eth"))
     }
 
+    func testExchangeSymbolSearchPreservesOrderLimitAndMarketSpecificExclusions() {
+        let catalog = (0..<20).map { index in
+            ExchangeSymbol(symbol: "COIN\(index)USDT", market: .spot, baseAsset: "COIN\(index)", quoteAsset: "USDT")
+        }
+        let watchlist = [
+            WatchSymbol(symbol: "COIN0USDT", market: .spot),
+            WatchSymbol(symbol: "COIN1USDT", market: .usdMFutures),
+            WatchSymbol(symbol: "COIN2USDT", market: .spot),
+        ]
+
+        let results = ExchangeSymbol.search(catalog, query: " usdt ", watchlist: watchlist)
+        XCTAssertEqual(results.map(\.symbol), ["COIN1USDT"] + (3...13).map { "COIN\($0)USDT" })
+        XCTAssertEqual(ExchangeSymbol.search(catalog, query: " coin/18-usdt ", watchlist: watchlist), [catalog[18]])
+        XCTAssertEqual(ExchangeSymbol.search(catalog, query: "", watchlist: watchlist), results)
+        XCTAssertTrue(ExchangeSymbol.search(catalog, query: "missing", watchlist: watchlist).isEmpty)
+    }
+
+    func testExchangeSymbolSearchMatchesBaseQuoteAndPair() {
+        let symbol = ExchangeSymbol(symbol: "FUTURE", market: .coinMFutures, baseAsset: "BTC", quoteAsset: "USD")
+        for query in ["future", "btc", "usd", "btc/usd"] {
+            XCTAssertEqual(ExchangeSymbol.search([symbol], query: query, watchlist: []), [symbol])
+        }
+    }
+
     func testDiagnosticsReportIncludesStateWithoutSecretFields() {
         let report = DiagnosticsReport(
             generatedAt: Date(timeIntervalSince1970: 100),
